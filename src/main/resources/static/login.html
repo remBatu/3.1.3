@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Login page</title>
+    <link href="/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { display: flex; align-items: center; padding: 40px 0; background: #fff; height: 100vh; }
+        .form-signin { max-width: 330px; padding: 15px; margin: auto; }
+        .form-signin input[type="text"] { margin-bottom: -1px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+        .form-signin input[type="password"] { margin-bottom: 10px; border-top-left-radius: 0; border-top-right-radius: 0; }
+    </style>
+    <script src="/js/bootstrap.bundle.min.js" defer></script>
+</head>
+<body>
+<main class="w-100">
+    <div id="content-area">
+        <div id="login-screen" class="form-signin">
+            <h1 class="h3 mb-3 fw-normal text-center">Please sign in</h1>
+            <div class="form-floating mb-1">
+                <input type="text" class="form-control" id="username" placeholder="Email address">
+                <label for="username">Email address</label>
+            </div>
+            <div class="form-floating mb-3">
+                <input type="password" class="form-control" id="password" placeholder="Password">
+                <label for="password">Password</label>
+            </div>
+            <button class="w-100 btn btn-lg btn-primary" type="button" onclick="handleLogin()">Sign in</button>
+        </div>
+    </div>
+</main>
+<script>
+    if (window.location.pathname.endsWith('login.html')) {
+        history.replaceState({ screen: 'login' }, '', '/');
+    }
+
+    let cachedUsers = [];
+
+    function validateEmail(email) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    }
+
+    async function navigateTo(screenId, urlPath, addToHistory) {
+        if (addToHistory === undefined) addToHistory = true;
+        const container = document.getElementById('content-area');
+        if (screenId === 'login') { window.location.href = '/'; return; }
+
+        try {
+            const response = await fetch('/pages/' + screenId + '.html');
+            if (!response.ok) throw new Error('Статус: ' + response.status);
+            container.innerHTML = await response.text();
+
+            if (addToHistory) history.pushState({ screen: screenId }, '', urlPath);
+
+            setTimeout(async function() {
+                const token = localStorage.getItem('my_jwt_token');
+                if (!token) return;
+
+                const parts = token.split('.');
+                const base64Url = parts[1];
+                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+                const tokenData = JSON.parse(atob(base64));
+
+                const topEmail = document.getElementById('top-' + screenId + '-email');
+                const topRoles = document.getElementById('top-' + screenId + '-roles');
+                if(topEmail) topEmail.innerText = tokenData.sub;
+                if (topRoles && tokenData.scope) {
+                    const cleanRoles = tokenData.scope.split(' ')
+                        .map(function(r) { return r.replace('ROLE_', ''); })
+                        .filter(function(r) { return r !== 'FACTOR_PASSWORD'; })
+                        .join(' ');
+
+                    topRoles.innerText = cleanRoles;
+                }
+
+                if (screenId === 'user') await loadUserProfileData(tokenData.userId, token);
+                if (screenId === 'admin') await loadAdminTableData(token);
+            }, 15);
+
+        } catch (error) {
+            container.innerHTML = '<div class="alert alert-danger text-center">' + error.message + '</div>';
+        }
+    }
+
+    async function handleLogin() {
+        const email = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+        if (!validateEmail(email)) { alert("Введите корректную почту!"); return; }
+
+        try {
+            const response = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: email, password: password })
+            });
+            if (!response.ok) throw new Error("Неверный логин или пароль");
+            const data = await response.json();
+            localStorage.setItem('my_jwt_token', data.token);
+
+            if (data.roles && data.roles.includes('ROLE_ADMIN')) {
+                await navigateTo('admin', '/admin');
+            } else {
+                await navigateTo('user', '/user');
+            }
+        } catch (error) { alert(error.message); }
+    }
+
+    async function loadUserProfileData(userId, token) {
+        const response = await fetch('/api/user/' + userId, {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const user = await response.json();
+        document.getElementById('user-td-id').innerText = user.id;
+        document.getElementById('user-td-firstname').innerText = user.firstName;
+        document.getElementById('user-td-lastname').innerText = user.lastName;
+        document.getElementById('user-td-age').innerText = user.age;
+        document.getElementById('user-td-email').innerText = user.email;
+
+        const rolesHtml = user.roles.map(function(r) {
+            return '<span class="badge bg-secondary me-1">' + r.name.replace('ROLE_', '') + '</span>';
+        }).join('');
+        document.getElementById('user-td-roles').innerHTML = rolesHtml;
+    }
+
+    async function loadAdminTableData(token) {
+        const response = await fetch('/api/admin/users', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        cachedUsers = await response.json();
+        renderUserTable();
+    }
+    function renderUserTable() {
+        const tbody = document.getElementById('admin-users-tbody');
+        if(!tbody) return;
+        tbody.innerHTML = '';
+
+        cachedUsers.forEach(function(u) {
+            const rolesStr = u.roles.map(function(r) {
+                return r.name.replace('ROLE_', '');
+            }).join(' ');
+
+            tbody.innerHTML += '<tr>' +
+                '<td>' + u.id + '</td>' +
+                '<td>' + u.firstName + '</td>' +
+                '<td>' + u.lastName + '</td>' +
+                '<td>' + u.age + '</td>' +
+                '<td>' + u.email + '</td>' +
+                '<td class="text-uppercase">' + rolesStr + '</td>' +
+                '<td><button class="btn btn-info btn-sm text-white rounded-1 py-1" onclick="openCrudModal(' + u.id + ', \'edit\')">Edit</button></td>' +
+                '<td><button class="btn btn-danger btn-sm rounded-1 py-1" onclick="openCrudModal(' + u.id + ', \'delete\')">Delete</button></td>' +
+                '</tr>';
+        });
+    }
+
+    async function handleCreateUser() {
+        const token = localStorage.getItem('my_jwt_token');
+        const email = document.getElementById('create-email').value.trim();
+        if(!validateEmail(email)) { alert("Неверный формат Email!"); return; }
+
+        const selectRoles = Array.from(document.getElementById('create-roles').selectedOptions).map(function(o) {
+            return o.value;
+        });
+
+        const payload = {
+            firstName: document.getElementById('create-firstname').value,
+            lastName: document.getElementById('create-lastname').value,
+            age: parseInt(document.getElementById('create-age').value),
+            email: email,
+            password: document.getElementById('create-password').value,
+            roles: selectRoles
+        };
+
+        const response = await fetch('/api/admin/users', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if(response.ok) {
+            const savedUser = await response.json();
+            cachedUsers.push(savedUser);
+            renderUserTable();
+            document.getElementById('newUserForm').reset();
+
+            document.getElementById('new-user-tab').classList.remove('active');
+            document.getElementById('new-user-pane').classList.remove('show', 'active');
+            document.getElementById('users-table-tab').classList.add('active');
+            document.getElementById('users-table-pane').classList.add('show', 'active');
+        }
+    }
+
+    function openCrudModal(userId, actionType) {
+        const user = cachedUsers.find(function(u) { return u.id === userId; });
+        if(!user) return;
+
+        document.getElementById('modal-id').value = user.id;
+        document.getElementById('modal-firstname').value = user.firstName;
+        document.getElementById('modal-lastname').value = user.lastName;
+        document.getElementById('modal-age').value = user.age;
+        document.getElementById('modal-email').value = user.email;
+        document.getElementById('modal-password').value = '';
+
+        const selectRoles = document.getElementById('modal-roles');
+        Array.from(selectRoles.options).forEach(function(o) {
+            o.selected = user.roles.some(function(r) { return r.name === o.value; });
+        });
+
+        const submitBtn = document.getElementById('modalSubmitBtn');
+        const passwordBlock = document.getElementById('modal-password-block');
+        const formElements = ['modal-firstname', 'modal-lastname', 'modal-age', 'modal-email', 'modal-roles'];
+
+        if (actionType === 'edit') {
+            document.getElementById('modalTitle').innerText = 'Edit user';
+            passwordBlock.style.display = 'block';
+            formElements.forEach(function(id) { document.getElementById(id).removeAttribute('disabled'); });
+            submitBtn.className = 'btn btn-primary px-3 py-2';
+            submitBtn.innerText = 'Edit';
+            submitBtn.onclick = function() { submitEdit(userId); };
+        } else {
+            document.getElementById('modalTitle').innerText = 'Delete user';
+            passwordBlock.style.display = 'none';
+            formElements.forEach(function(id) { document.getElementById(id).setAttribute('disabled', 'true'); });
+            submitBtn.className = 'btn btn-danger px-3 py-2';
+            submitBtn.innerText = 'Delete';
+            submitBtn.onclick = function() { submitDelete(userId); };
+        }
+
+        new bootstrap.Modal(document.getElementById('crudModal')).show();
+    }
+
+    async function submitEdit(userId) {
+        const token = localStorage.getItem('my_jwt_token');
+        const email = document.getElementById('modal-email').value.trim();
+        if(!validateEmail(email)) { alert("Неверный формат Email!"); return; }
+
+        const selectRoles = Array.from(document.getElementById('modal-roles').selectedOptions).map(function(o) {
+            return o.value;
+        });
+        const passwordVal = document.getElementById('modal-password').value;
+
+        // ИСПРАВЛЕННЫЙ МАРШРУТИЗАТОР ДАННЫХ ДЛЯ USER_UPDATE_DTO:
+        const payload = {
+            id: userId,
+            firstName: document.getElementById('modal-firstname').value,
+            lastName: document.getElementById('modal-lastname').value,
+            age: parseInt(document.getElementById('modal-age').value),
+            email: email,
+            roles: selectRoles
+        };
+        if (passwordVal) payload.password = passwordVal;
+
+        const response = await fetch('/api/admin/users/' + userId, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if(response.ok) {
+            const updatedUser = await response.json();
+            const idx = cachedUsers.findIndex(function(u) { return u.id === userId; });
+            cachedUsers[idx] = updatedUser;
+            renderUserTable();
+            bootstrap.Modal.getInstance(document.getElementById('crudModal')).hide();
+        }
+    }
+
+    async function submitDelete(userId) {
+        const token = localStorage.getItem('my_jwt_token');
+        const response = await fetch('/api/admin/users/' + userId, {
+            method: 'DELETE',
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+
+        if(response.ok) {
+            cachedUsers = cachedUsers.filter(function(u) { return u.id !== userId; });
+            renderUserTable();
+            bootstrap.Modal.getInstance(document.getElementById('crudModal')).hide();
+        }
+    }
+
+    function goBack() {
+        localStorage.removeItem('my_jwt_token');
+        window.location.href = '/';
+    }
+
+    window.onpopstate = function(event) {
+        if (event.state && event.state.screen) {
+            navigateTo(event.state.screen, window.location.pathname, false);
+        } else {
+            window.location.href = '/';
+        }
+    };
+</script>
+</body>
+</html>

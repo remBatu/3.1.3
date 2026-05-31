@@ -1,0 +1,59 @@
+<nav class="navbar navbar-dark bg-dark px-4 py-2">
+    <div class="container-fluid p-0">
+    <span class="navbar-text text-white fs-5 fw-normal">
+      <strong id="top-user-email">...</strong> with roles: <span id="top-user-roles">...</span>
+    </span>
+        <button class="btn btn-link text-white-50 text-decoration-none fw-medium p-0" onclick="goBack()">Logout</button>
+    </div>
+</nav>
+
+<div class="container-fluid">
+    <div class="row" style="min-height: calc(100vh - 48px);">
+
+        <div class="col-md-2 p-0 pt-3 bg-white border-end">
+            <ul class="nav nav-pills flex-column px-2">
+                <li class="nav-item">
+                    <button class="nav-link active w-100 text-start border-0 rounded-2" type="button">User</button>
+                </li>
+            </ul>
+        </div>
+
+        <div class="col-md-10 bg-light p-4">
+            <h1 class="h2 mb-4 fw-medium">User information-page</h1>
+
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h5 class="mb-0 fw-bold text-dark">About user</h5>
+                </div>
+                <div class="card-body p-4">
+
+                    <table class="table table-striped table-hover align-middle m-0">
+                        <thead>
+                        <tr class="text-secondary fw-bold border-bottom">
+                            <th>ID</th>
+                            <th>First Name</th>
+                            <th>Last Name</th>
+                            <th>Age</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr>
+                            <td id="user-td-id" class="fw-normal">—</td>
+                            <td id="user-td-firstname">—</td>
+                            <td id="user-td-lastname">—</td>
+                            <td id="user-td-age">—</td>
+                            <td id="user-td-email">—</td>
+                            <td id="user-td-roles" class="text-uppercase">—</td>
+                        </tr>
+                        </tbody>
+                    </table>
+
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+</div>

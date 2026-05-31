@@ -41,8 +41,8 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(readOnly = true)
-    public @NonNull UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        return userRepository.findByName(username)
+    public @NonNull UserDetails loadUserByUsername(@NonNull String email) throws UsernameNotFoundException {
+        return userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("Пользователь с таким именем не найден"));
     }
 
@@ -60,24 +60,28 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void addUser(UserCreateDto dto) {
+    public User addUser(UserCreateDto dto) {
         User user = new User();
-        user.setName(dto.getName());
-        user.setAge(dto.getAge());
-        user.setPassword(passwordEncoder.encode(dto.getPassword()));
-        user.setRoles(mapStringToRoles(dto.getRoles()));
-        userRepository.save(user);
+        user.setFirstName(dto.firstName());
+        user.setLastName(dto.lastName());
+        user.setAge(dto.age());
+        user.setEmail(dto.email());
+        user.setPassword(passwordEncoder.encode(dto.password()));
+        user.setRoles(mapStringToRoles(dto.roles()));
+        return userRepository.save(user);
     }
 
 
     @Override
     @Transactional
-    public void updateUser(UserUpdateDto dto) {
-        User user = userRepository.findById(dto.getId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Пользователь с этим id не найден"));
-        user.setName(dto.getName());
-        user.setAge(dto.getAge());
-        user.setRoles(mapStringToRoles(dto.getRoles()));
-        userRepository.save(user);
+    public User updateUser(Long id, UserUpdateDto dto) {
+        User user = userRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Пользователь с этим id не найден"));
+        user.setFirstName(dto.firstName());
+        user.setLastName(dto.lastName());
+        user.setAge(dto.age());
+        user.setEmail(dto.email());
+        user.setRoles(mapStringToRoles(dto.roles()));
+        return userRepository.save(user);
     }
 
     @Override

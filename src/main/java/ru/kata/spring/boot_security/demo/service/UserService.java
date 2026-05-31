@@ -13,9 +13,9 @@ public interface UserService extends UserDetailsService {
 
     User getUser(Long id);
 
-    public void addUser(UserCreateDto dto);
+    User addUser(UserCreateDto dto);
 
-    void updateUser(UserUpdateDto dto);
+    User updateUser(Long id, UserUpdateDto dto);
 
     void deleteUser(Long id);
 
